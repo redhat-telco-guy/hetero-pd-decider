@@ -44,11 +44,11 @@ router:
             exclusionSeconds: 600
             profiles:                      # measured by 72-measure-profiles.sh
               nvidia-a10g:
-                prefillTokensPerSec: 15135
+                prefillTokensPerSec: 16399
               nvidia-l4:
-                prefillTokensPerSec: 13144
+                prefillTokensPerSec: 15064
               nvidia-t4:
-                prefillTokensPerSec: 2146
+                prefillTokensPerSec: 2137
         schedulingProfiles:
         - name: prefill
           plugins:
@@ -108,11 +108,11 @@ router:
             idleRunningRequests: 2
             profiles:                      # measured by 72-measure-profiles.sh
               nvidia-a10g:
-                prefillTokensPerSec: 15135
+                prefillTokensPerSec: 16399
               nvidia-l4:
-                prefillTokensPerSec: 13144
+                prefillTokensPerSec: 15064
               nvidia-t4:
-                prefillTokensPerSec: 2146
+                prefillTokensPerSec: 2137
         schedulingProfiles:
         - name: prefill
           plugins:
@@ -173,11 +173,11 @@ router:
             idleRunningRequests: 2
             profiles:                      # measured by 72-measure-profiles.sh
               nvidia-a10g:
-                prefillTokensPerSec: 15135
+                prefillTokensPerSec: 16399
               nvidia-l4:
-                prefillTokensPerSec: 13144
+                prefillTokensPerSec: 15064
               nvidia-t4:
-                prefillTokensPerSec: 2146
+                prefillTokensPerSec: 2137
         schedulingProfiles:
         - name: prefill
           plugins:

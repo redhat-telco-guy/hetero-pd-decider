@@ -1,0 +1,29 @@
+# Builds the llm-d EPP from the kv-compat-filter branch on GitHub.
+# Clone source directly — no local Mac dependency.
+FROM docker.io/library/golang:1.27.3 AS build
+ENV GOMAXPROCS=4 GOFLAGS=-p=4 GOGC=100
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+ARG ROUTER_REPO=https://github.com/redhat-telco-guy/llm-d-router.git
+ARG ROUTER_BRANCH=kv-compat-filter
+
+WORKDIR /src
+RUN git clone --depth 1 --branch "$ROUTER_BRANCH" "$ROUTER_REPO" .
+RUN go mod download
+
+# Vet the disagg package and the EPP entrypoint.
+RUN go vet ./pkg/epp/framework/plugins/scheduling/profilehandler/disagg/... ./cmd/epp/...
+
+# Run the disagg tests. The exit code decides the build.
+RUN go test -count=1 -cover ./pkg/epp/framework/plugins/scheduling/profilehandler/disagg/... -v > /tmp/test.log 2>&1; \
+    rc=$?; grep -E '^(--- (PASS|FAIL)|PASS|FAIL|ok|coverage|panic)|_test.go:[0-9]+' /tmp/test.log; exit $rc
+
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
+      -ldflags="-s -w -X github.com/llm-d/llm-d-router/version.BuildRef=kvcompat-dev" \
+      -o /out/epp cmd/epp/main.go
+
+FROM gcr.io/distroless/static:nonroot
+COPY --from=build /out/epp /app/epp
+USER 65532:65532
+EXPOSE 9002 9003 9090 5557
+ENTRYPOINT ["/app/epp"]

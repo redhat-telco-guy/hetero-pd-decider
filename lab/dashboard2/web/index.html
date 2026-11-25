@@ -404,6 +404,12 @@ ul.vp{margin:0;padding-left:1.2rem;display:grid;gap:8px} ul.vp li{line-height:1.
         <ul><li>Moves a request when it has 1,024 or more new tokens.</li><li>Ignores card speed, load, network and deadline.</li><li>This is the baseline to beat.</li></ul>
         <button class="primary" data-mode="stock" data-label="Use stock llm-d">Use stock llm-d</button>
       </div>
+      <div class="opt" id="optKvcompat">
+        <h3>KV compat strict (PR #4036)</h3>
+        <p class="small muted" style="margin:0">kv-compat-pd-decider, rejectOnIncompatible: true</p>
+        <ul><li>Wraps the stock prefix-based rule with KV compatibility checks.</li><li>Rejects requests explicitly when no compatible prefill exists.</li><li>Use with the kvcompat-dev image. Requires kv-compat-filter in the prefill profile.</li></ul>
+        <button class="primary" data-mode="kvcompat" data-label="Use kvcompat strict">Use kvcompat strict</button>
+      </div>
     </div>
     <p class="err" id="mErr"></p>
     <div class="panel">
@@ -560,8 +566,8 @@ function drawValue(){$('oFleet').value=fmtN(Number($('sFleet').value));$('oPrice
 
 // ---------- traffic + router mode (cluster only) ----------
 let S=null,online=false;
-const PLUGIN_MODES={auto:'Your plugin (auto)',hetero:'Old cost model',guarded:'Stock + safety checks'};const isPlug=m=>Object.prototype.hasOwnProperty.call(PLUGIN_MODES,m);
-const MODE_NAME={hetero:'Your plugin (old cost model)',guarded:'Your plugin (stock + safety checks)',auto:'With your plugin (auto)',stock:'Without your plugin (stock llm-d)',always:'Test mode (every request moved)',unknown:'Unknown'};
+const PLUGIN_MODES={auto:'Your plugin (auto)',hetero:'Old cost model',guarded:'Stock + safety checks',kvcompat:'kv-compat strict'};const isPlug=m=>Object.prototype.hasOwnProperty.call(PLUGIN_MODES,m);
+const MODE_NAME={hetero:'Your plugin (old cost model)',guarded:'Your plugin (stock + safety checks)',auto:'With your plugin (auto)',stock:'Without your plugin (stock llm-d)',always:'Test mode (every request moved)',kvcompat:'kv-compat-pd-decider (rejectOnIncompatible)',unknown:'Unknown'};
 function api(path,body){return fetch(path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,cache:'no-store'}).then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j;}));}
 function poll(){api('api/state').then(j=>{S=j;online=true;drawLive();drawMeasured();if(!$('stack').hidden)loadInv();}).catch(()=>{online=false;drawLive();drawMeasured();});}
 setInterval(poll,2000);poll();
@@ -581,7 +587,7 @@ const SCN=[
 const SCN_NAME=Object.fromEntries(SCN.map(r=>[r[0],r[1]]));
 (function(){const tb=$('scnTable').tBodies[0];SCN.forEach(([id,name,traffic,stock,plug])=>{const tr=document.createElement('tr');const c=document.createElement('td');const cb=document.createElement('input');cb.type='checkbox';cb.checked=true;cb.value=id;cb.id='scn-'+id;cb.setAttribute('aria-label',name);c.appendChild(cb);tr.appendChild(c);
   const n=document.createElement('td');const lb=document.createElement('label');lb.htmlFor=cb.id;const b=document.createElement('b');b.textContent=name;lb.appendChild(b);n.appendChild(lb);tr.appendChild(n);[traffic,stock,plug].forEach(x=>td(tr,x));tb.appendChild(tr);});})();
-const svModes=()=>['auto'];
+const svModes=()=>['kvcompat'];
 function suiteEta(){const n=[...document.querySelectorAll('#scnTable input:checked')].length,k=1+svModes().length,r=Number($('sRep').value),m=Number($('sMinS').value);const mins=Math.round(n*k*r*(m+1.2));$('suiteEta').textContent=n&&k>1?`${n*k*r} runs, about ${mins>=60?Math.floor(mins/60)+' h '+(mins%60)+' min':mins+' min'}`:'';}
 document.querySelectorAll('#scnTable input,#sRep,#sMinS').forEach(e=>e.addEventListener('change',suiteEta));suiteEta();
 $('suiteBtn').addEventListener('click',()=>{$('sErr').textContent='';const ids=[...document.querySelectorAll('#scnTable input:checked')].map(c=>c.value);
@@ -601,12 +607,14 @@ function verdict(st,he){
     const win=pluginBetter?b:a, lose=pluginBetter?a:b;
     const amt=lower?Math.round(100*(1-win/lose)):Math.round(100*(win/lose-1));
     const txt=k==='tokensPerSec'?`+${amt}% output`:`${label} by ${amt}%`;(pluginBetter?pw:sw).push(txt);});
-  if((st.errors||0)>0&&!(he.errors>0))pw.push('no errors');
-  if((he.errors||0)>0&&!(st.errors>0))sw.push('no errors');
+  // Errors count double: a side that eliminates all errors gets 2 points,
+  // so it takes two latency regressions to outweigh zero failures.
+  if((st.errors||0)>0&&!(he.errors>0)){pw.push('no errors');pw.push('fewer failed requests');}
+  if((he.errors||0)>0&&!(st.errors>0)){sw.push('no errors');sw.push('fewer failed requests');}
   const w=pw.length>sw.length?'plugin':sw.length>pw.length?'stock':'tie';
   // Same decisions (share of moved requests within half a point): differences are run-to-run noise, not the plugin.
   const a=share(st),b=share(he);
-  if(w!=='tie'&&a!=null&&b!=null&&Math.abs(a-b)<0.005)return {w:'tie',label:'Tie',pw,sw,same:true};
+  if(w!=='tie'&&a!=null&&b!=null&&Math.abs(a-b)<0.005&&(st.errors||0)===(he.errors||0))return {w:'tie',label:'Tie',pw,sw,same:true};
   return {w,label:w==='plugin'?'Your plugin':w==='stock'?'Stock llm-d':(pw.length&&sw.length?'Trade-off':'Tie'),pw,sw};
 }
 function winnerCell(tr,v){const c=document.createElement('td');if(!v){c.className='muted';c.textContent='Run the other mode with the same settings to compare.';tr.appendChild(c);return;}

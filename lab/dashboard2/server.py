@@ -24,8 +24,9 @@ EPP_METRICS = os.environ.get("EPP_METRICS_URL", f"http://hetero-pd-epp.{NS}.svc:
 MODEL_ENV = os.environ.get("MODEL", "")   # fallback only: the model is read from the running model servers
 SELECTOR = "llm-d.ai/guide=hetero-pd"
 MODES = {"hetero": "hetero-pd-config.yaml", "guarded": "guarded-pd-config.yaml", "auto": "auto-pd-config.yaml",
-         "stock": "stock-pd-config.yaml", "always": "always-pd-config.yaml"}
-PLUGIN_MODES = ("hetero", "guarded", "auto")   # your plugin with strategy model / guarded-stock / auto
+         "stock": "stock-pd-config.yaml", "always": "always-pd-config.yaml",
+         "kvcompat": "kvcompat-pd-config.yaml"}
+PLUGIN_MODES = ("hetero", "guarded", "auto", "kvcompat")   # your plugin strategies + upstream kv-compat-pd-decider
 LINE = re.compile(r'^([a-zA-Z_:][a-zA-Z0-9_:]*)(\{[^}]*\})?\s+([-+0-9.eEInfa]+)')
 LABEL = re.compile(r'(\w+)="((?:[^"\\]|\\.)*)"')
 lock = threading.Lock()
